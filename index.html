@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rent Ledger</title>
+<meta name="theme-color" content="#3B1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rent Ledger">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cover:#3B1220; --cover-deep:#2A0D17; --gold:#B08D3E; --gold-soft:#D9BE7C; --cream:#E9D6A8;
+    --paper:#F6EFDF; --paper-line:#E3D6B8; --ink:#241C1A; --ink-soft:#5C4F45;
+    --green:#2F6E44; --red:#A5322A; --amber:#B4791F; --amber-text:#8A5A12; --grey:#8A7E6D;
+    font-family:'IBM Plex Sans', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--cover-deep); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  button{ font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .shell{ max-width:520px; margin:0 auto; min-height:100vh; background:var(--cover); padding-bottom:40px; }
+
+  header{ padding:24px 20px 18px; border-bottom:2px solid var(--gold); }
+  .eyebrow{ font-family:'Space Mono', monospace; font-size:12px; letter-spacing:0.16em; color:var(--gold-soft); text-transform:uppercase; margin:0 0 4px; }
+  h1{ font-family:'Yeseva One', serif; font-weight:400; font-size:30px; color:var(--paper); margin:0 0 4px; }
+  .date-line{ color:var(--cream); font-size:15px; margin:0 0 12px; }
+  .sync-line{ margin:0 0 10px; display:flex; align-items:center; gap:8px; font-family:'Space Mono', monospace; font-size:13px; color:var(--cream); }
+  .sync-dot{ width:8px; height:8px; border-radius:50%; background:var(--gold); flex-shrink:0; }
+  .sync-dot.live{ background:#6FCF6F; }
+  .sync-dot.cached{ background:var(--amber); }
+  .header-actions{ display:flex; gap:8px; }
+  .refresh-btn{ height:44px; padding:0 14px; border-radius:8px; border:1.5px solid var(--gold); background:transparent; color:var(--cream); font-size:14px; font-weight:600; }
+  .refresh-btn:disabled{ opacity:0.55; cursor:default; }
+  .sheet-link{ height:44px; padding:0 14px; border-radius:8px; background:var(--gold); color:var(--cover-deep); font-size:14px; font-weight:700; text-decoration:none; display:flex; align-items:center; }
+
+  section{ padding:18px 20px 0; }
+  .alert{ border-radius:10px; padding:14px 16px; display:flex; align-items:center; gap:12px; }
+  .alert.bad{ background:#5A2420; border:1.5px solid #E07A6E; }
+  .alert.ok{ background:#24402D; border:1.5px solid #6FB585; }
+  .alert-title{ margin:0; font-size:19px; font-weight:700; color:#FFF3EE; }
+  .alert-sub{ margin:2px 0 0; font-size:14px; color:#FFD6CE; }
+  .alert.ok .alert-sub{ color:#CFE8D6; }
+
+  .progress-card{ margin-top:12px; background:var(--paper); border-radius:10px; padding:16px; }
+  .progress-top{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .progress-top p{ margin:0; font-size:14px; font-weight:600; color:var(--ink-soft); }
+  .progress-amount{ margin:6px 0 10px; font-family:'Yeseva One', serif; font-size:28px; color:var(--ink); }
+  .progress-amount span{ font-family:'IBM Plex Sans', sans-serif; font-size:16px; color:var(--ink-soft); }
+  .bar{ height:12px; border-radius:6px; background:var(--paper-line); overflow:hidden; }
+  .bar-fill{ height:12px; background:var(--green); }
+  .progress-foot{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 12px; margin-top:12px; padding-top:12px; border-top:1px solid var(--paper-line); }
+  .progress-foot p{ margin:0; font-size:14px; color:var(--ink-soft); }
+  .progress-foot b{ color:var(--ink); }
+
+  .section-title{ margin:24px 0 12px; font-family:'Space Mono', monospace; font-weight:700; font-size:13px; letter-spacing:0.14em; text-transform:uppercase; color:var(--cream); }
+  .list{ display:flex; flex-direction:column; gap:10px; }
+  .empty-note{ margin:0; font-size:15px; color:var(--cream); }
+
+  .tenant-wrap{ background:var(--paper); border-radius:10px; border-left:5px solid var(--grey); overflow:hidden; }
+  .tenant-wrap.status-overdue{ border-left-color:var(--red); }
+  .tenant-wrap.status-pending{ border-left-color:var(--amber); }
+  .tenant-wrap.status-paid{ border-left-color:var(--green); }
+  .tenant-wrap.expiry-warn{ background:#F3E3C4; }
+  .tenant-wrap.expiry-urgent{ background:#F0D2C8; }
+  .tenant-card{ padding:14px 14px 14px 16px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .card-top{ display:flex; justify-content:space-between; gap:10px; }
+  .tenant-name{ margin:0; font-family:'Yeseva One', serif; font-weight:400; font-size:19px; color:var(--ink); }
+  .chev{ font-size:13px; color:var(--ink-soft); display:inline-block; transition:transform 0.2s ease; }
+  .tenant-wrap.open .chev{ transform:rotate(90deg); }
+  .tenant-meta{ margin:2px 0 0; font-size:14px; color:var(--ink-soft); }
+  .card-right{ text-align:right; flex-shrink:0; }
+  .tenant-rent{ margin:0; font-family:'Space Mono', monospace; font-weight:700; font-size:16px; color:var(--ink); }
+  .stamp{ display:inline-block; margin-top:4px; padding:2px 8px; border:1.5px solid currentColor; border-radius:3px; transform:rotate(-3deg); font-family:'Space Mono', monospace; font-weight:700; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; }
+  .stamp-overdue{ color:var(--red); }
+  .stamp-pending{ color:var(--amber-text); }
+  .stamp-paid{ color:var(--green); }
+  .when{ margin:10px 0 0; font-size:15px; font-weight:600; }
+  .when.overdue{ color:var(--red); }
+  .when.pending{ color:var(--amber-text); }
+  .when.paid{ color:var(--green); }
+  .when.muted{ color:var(--ink-soft); font-weight:400; }
+  .next-line{ margin:2px 0 0; font-size:13px; color:var(--ink-soft); }
+  .expiry-flag{ margin:6px 0 0; font-size:13px; font-weight:700; }
+  .expiry-flag.warn{ color:var(--amber-text); }
+  .expiry-flag.urgent{ color:var(--red); }
+  .actions{ display:flex; gap:8px; margin-top:12px; }
+  .pay-btn{ flex:1; height:48px; border:none; border-radius:8px; background:var(--green); color:#fff; font-size:16px; font-weight:700; }
+  .pay-btn:disabled{ background:#7A8C7F; cursor:default; }
+  .remind-btn{ width:112px; height:48px; border:1.5px solid #2E7D32; border-radius:8px; background:transparent; color:#1E5E22; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; }
+
+  .tenant-detail{ display:none; padding:0 14px 16px 16px; }
+  .tenant-wrap.open .tenant-detail{ display:block; }
+  .detail-grid{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; padding:12px 0; border-top:1px solid var(--paper-line); border-bottom:1px solid var(--paper-line); }
+  .dlabel{ margin:0; font-size:13px; color:var(--ink-soft); }
+  .dvalue{ margin:2px 0 0; font-size:16px; font-weight:700; color:var(--ink); }
+  .history-label{ margin:14px 0 6px; font-size:13px; font-weight:600; color:var(--ink-soft); }
+  .hist{ overflow-x:auto; -webkit-overflow-scrolling:touch; padding:3px 3px 10px; scrollbar-width:thin; scrollbar-color:var(--gold) var(--paper-line); }
+  .hist::-webkit-scrollbar{ height:6px; }
+  .hist::-webkit-scrollbar-track{ background:var(--paper-line); border-radius:3px; }
+  .hist::-webkit-scrollbar-thumb{ background:var(--gold); border-radius:3px; }
+  .track{ display:flex; gap:6px; width:max-content; }
+  .hcol{ width:38px; flex-shrink:0; text-align:center; }
+  .hyear{ height:16px; margin:0; font-family:'Space Mono', monospace; font-weight:700; font-size:11px; color:var(--amber-text); text-align:left; }
+  .hcell{ height:36px; border-radius:4px; display:flex; align-items:center; justify-content:center; font-family:'Space Mono', monospace; font-weight:700; font-size:11px; color:#fff; }
+  .hcell.paid{ background:var(--green); }
+  .hcell.unpaid{ background:var(--red); }
+  .hcell.pending{ background:var(--amber); color:var(--cover-deep); }
+  .hcell.upcoming, .hcell.current{ background:transparent; border:1.5px dashed var(--grey); color:var(--ink-soft); font-weight:400; }
+  .hcell.target{ outline:2px solid var(--gold); outline-offset:2px; }
+  .hlabel{ margin:4px 0 0; font-size:11px; color:var(--ink); min-height:14px; }
+  .hlabel.due-red{ color:var(--red); font-weight:700; }
+  .hlabel.due-amber{ color:var(--amber-text); font-weight:700; }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 14px; margin:8px 0 0; font-size:12px; color:var(--ink-soft); }
+  .legend span{ display:flex; align-items:center; gap:5px; }
+  .sw{ width:11px; height:11px; border-radius:2px; display:inline-block; }
+  .swipe-hint{ margin:6px 0 0; font-size:12px; color:var(--ink-soft); }
+
+  .collected-toggle{ margin-top:22px; width:100%; min-height:56px; border-radius:10px; border:1.5px solid var(--green); background:#E4EFE6; display:flex; align-items:center; justify-content:space-between; padding:0 16px; font-size:16px; font-weight:700; color:#1F4D2F; text-align:left; }
+  .collected-toggle.open{ border-radius:10px 10px 0 0; }
+  .collected-body{ display:none; background:var(--paper); border:1.5px solid var(--green); border-top:none; border-radius:0 0 10px 10px; padding:6px 10px 10px; }
+  .collected-body.open{ display:flex; flex-direction:column; gap:8px; }
+  .collected-body .tenant-wrap{ border-left:none; border:1px solid var(--paper-line); }
+
+  .undo-toast{ position:fixed; left:16px; right:16px; bottom:-90px; z-index:50; max-width:488px; margin:0 auto; background:var(--cover-deep); color:var(--paper); border:1.5px solid var(--gold); border-radius:8px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 6px 18px rgba(0,0,0,0.35); font-size:14px; transition:bottom 0.25s ease; }
+  .undo-toast.show{ bottom:16px; }
+  .undo-btn{ font-family:'Space Mono', monospace; font-size:13px; font-weight:700; color:var(--cover-deep); background:var(--gold); border:none; border-radius:6px; padding:0 14px; height:40px; flex-shrink:0; }
+  .error-banner{ position:fixed; left:16px; right:16px; top:16px; z-index:60; max-width:488px; margin:0 auto; background:#5A2420; color:var(--paper); border:1.5px solid var(--red); border-radius:8px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 6px 18px rgba(0,0,0,0.35); font-size:14px; line-height:1.4; }
+  .error-banner .dismiss-btn{ background:transparent; border:none; color:var(--paper); font-size:18px; padding:4px; }
+
+  .pin-screen{ position:fixed; inset:0; z-index:100; background:var(--cover-deep); display:flex; align-items:center; justify-content:center; padding:24px; }
+  .pin-box{ width:100%; max-width:320px; text-align:center; }
+  .pin-title{ font-family:'Yeseva One', serif; font-size:26px; color:var(--paper); margin:0 0 18px; }
+  .pin-box input{ width:100%; font-family:'Space Mono', monospace; font-size:24px; letter-spacing:0.3em; text-align:center; padding:12px; border-radius:6px; border:1.5px solid var(--gold); background:var(--paper); color:var(--ink); margin-bottom:12px; }
+  .pin-box .undo-btn{ width:100%; height:48px; font-size:14px; }
+  .pin-msg{ font-family:'Space Mono', monospace; font-size:12px; color:var(--gold-soft); min-height:16px; margin:12px 0 0; }
+
+  footer{ padding:26px 20px 8px; text-align:center; }
+  footer p{ margin:0; font-size:13px; color:var(--gold-soft); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <p class="eyebrow">Rental Property Ledger</p>
+    <h1>This Month's Book</h1>
+    <p class="date-line" id="todayLine"></p>
+    <p class="sync-line"><span class="sync-dot" id="syncDot"></span><span id="syncLine">Loading…</span></p>
+    <div class="header-actions">
+      <button class="refresh-btn" id="refreshBtn" onclick="manualRefresh()">↻ Refresh</button>
+      <a class="sheet-link" id="sheetLink" href="#" target="_blank" rel="noopener">Sheet ↗</a>
+    </div>
+  </header>
+
+  <section id="summary"></section>
+
+  <section>
+    <h2 class="section-title" id="toCollectTitle">To collect</h2>
+    <div class="list" id="toCollectList"></div>
+    <div id="collectedWrap"></div>
+  </section>
+
+  <footer>
+    <p>Rent Ledger · PIN protected · syncs with your Google Sheet</p>
+  </footer>
+
+</div>
+
+<script>
+/* =========================================================
+   DATA SOURCE — Apps Script Web App (reads + writes), protected by a PIN.
+   The PIN lives only in the script's Script Properties and on each phone.
+   ========================================================= */
+const WRITE_URL = "https://script.google.com/macros/s/AKfycbydK4smWVvV0mzedxYixn9lf7y-JQZ2kFva_jZw-r8pQcg8Jchm59CFkECmKV5otQI68A/exec";
+
+// Tenants whose current-month (Aug 2026) rent is collected within the first 10 days
+// of the SAME month, so it must show as Paid even before the Sheet's own status logic
+// would normally reflect it. See project handoff for the business rule.
+const SPECIAL_SAME_MONTH_PAID = {
+  year: 2026, monthIndex: 7 /* August, 0-based */,
+  tenants: [] /* names removed — this public file should hold no tenant data */
+};
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/1DyzUSj28RTV7sYCOzcIs-gjhIEOjfhmOumsba2kqkGI/edit";
+
+const PIN_KEY = "rentLedgerPin";
+const CACHE_KEY = "rentLedgerCache"; // last good data, kept only on this phone for offline use
+function store(k, v){ try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+/* ========================================================= */
+
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const STATUS_ORDER = { overdue:0, pending:1, upcoming:2, paid:3 };
+const STATUS_LABEL = { overdue:"Overdue", pending:"Pending", upcoming:"Not due yet", paid:"Paid" };
+
+// ── Tick / write-back state ──────────────────────────────────────────────
+let lastRenderData = null;   // most recent { months, curIdx, today, ... } from render()
+let lastSorted = [];         // most recent sorted tenant array, indexed same as card ids (tw-i)
+const pendingWrites = {};    // tenantName -> { timerId, intervalId, monthLabel } (inside 5s undo window)
+const savingSet = new Set(); // tenantNames currently mid-write (Saving… state, tap disabled)
+const recentWrites = {};     // tenantName -> { monthLabel, date, ts } confirmed saves, re-applied until the lagging CSV catches up
+const RECENT_WRITE_TTL_MS = 20 * 60 * 1000;
+const UNDO_WINDOW_MS = 5000;
+
+function inr(n){ return "₹" + n.toLocaleString("en-IN"); }
+function ordinal(n){
+  if (n % 10 === 1 && n !== 11) return "st";
+  if (n % 10 === 2 && n !== 12) return "nd";
+  if (n % 10 === 3 && n !== 13) return "rd";
+  return "th";
+}
+function parseNum(s){ return parseInt(String(s||"0").replace(/[^\d-]/g,""),10) || 0; }
+function daysUntil(dateStr, today){
+  // Compare calendar dates only (YYYY-MM-DD), not timestamps — avoids the
+  // count shifting by a day depending on time-of-day or timezone.
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const target = Date.UTC(y, m - 1, d);
+  const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((target - now) / 86400000);
+}
+function statusFromRaw(s){
+  const v = (s||"").trim().toUpperCase();
+  if (v === "PAID") return "paid";
+  if (v === "PENDING") return "pending";
+  if (v === "OVERDUE") return "overdue";
+  return "upcoming";
+}
+function parseDateFlexible(s){
+  // handles "31-Jul-2031" or "01-Aug-2026" style dates
+  if (!s) return null;
+  const d = new Date(s.replace(/-/g, " "));
+  return isNaN(d) ? null : d;
+}
+
+// --- CSV parser (handles quoted fields with embedded commas/newlines) ---
+function parseCSV(text){
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inQuotes){
+      if (c === '"'){
+        if (text[i+1] === '"'){ field += '"'; i++; } else { inQuotes = false; }
+      } else field += c;
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c === "\r") { /* skip */ }
+      else field += c;
+    }
+  }
+  if (field.length || row.length){ row.push(field); rows.push(row); }
+  return rows;
+}
+
+function parseDashboardCSV(rows){
+  const hdrIdx = rows.findIndex(r => (r[0]||"").includes("Total Rent"));
+  const valRow = rows[hdrIdx + 1] || [];
+  const summary = {
+    expected: parseNum(valRow[0]), received: parseNum(valRow[1]), pending: parseNum(valRow[2]),
+    outstanding: parseNum(valRow[3]), depositsHeld: parseNum(valRow[4])
+  };
+  const tHdrIdx = rows.findIndex(r => (r[0]||"").trim() === "#" && (r[1]||"").trim() === "Tenant Name");
+  const tenants = [];
+  for (let i = tHdrIdx + 1; i < rows.length; i++){
+    const r = rows[i];
+    if (/^LEGEND/i.test((r[0]||"").trim())) break;
+    // Inactive tenants (Active = N) leave a blank row — skip it, don't stop reading.
+    if (!r[0] || !/^\d+$/.test(String(r[0]).trim()) || !(r[1]||"").trim()) continue;
+    tenants.push({
+      name: (r[1]||"").trim(), location: (r[2]||"").trim(), rent: parseNum(r[3]),
+      dueDay: parseInt(r[4],10) || 1, dueKnown: !!parseInt(r[4],10), status: statusFromRaw(r[5]),
+      outstanding: parseNum(r[7]), expiry: (r[8]||"").trim(), alert: (r[9]||"").trim()
+    });
+  }
+  const syncDate = (rows[1] && rows[1][0]) ? rows[1][0].trim() : "";
+  return { summary, tenants, syncDate };
+}
+
+function parseTenantsCSV(rows){
+  const hdrIdx = rows.findIndex(r => (r[0]||"").trim() === "#" && (r[1]||"").trim() === "Tenant Name");
+  const map = {};
+  for (let i = hdrIdx + 1; i < rows.length; i++){
+    const r = rows[i];
+    if (!r[1] || !r[1].trim()) continue;
+    map[r[1].trim()] = { deposit: parseNum(r[5]), agrStart: (r[9]||"").trim(), dueIn: (r[8]||"").trim(), shortName: (r[16]||"").trim(), phone: (r[11]||"").trim() };
+  }
+  return map;
+}
+
+function normalizeMonthLabel(raw){
+  const s = (raw || "").trim();
+  const found = MONTH_NAMES.find(m => s.toUpperCase().startsWith(m.toUpperCase()));
+  return found || s.slice(0, 3);
+}
+
+// Reads the Monthly Log header row to discover however many month columns exist
+// (Tick, Date pairs starting at column 1), so the sheet can keep growing month
+// over month without any code changes here.
+function parseMonthlyLogCSV(rows){
+  const hdrIdx = rows.findIndex(
+    r => (r[0] || "").trim().toUpperCase() === "TENANT NAME"
+  );
+
+  const headerRow = rows[hdrIdx] || [];
+  const months = [];
+
+  for (let c = 1; c < headerRow.length; c += 2){
+    const rawLabel = (headerRow[c] || "").trim();
+    if (!rawLabel) break;
+
+    const match = rawLabel.match(
+      /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[-\s]?(\d{2,4})/i
+    );
+
+    if (!match) continue;
+
+    const monthName =
+      match[1].charAt(0).toUpperCase() +
+      match[1].slice(1).toLowerCase();
+
+    let year = parseInt(match[2], 10);
+
+    if (year < 100) {
+      year += 2000;
+    }
+
+    const monthIndex = MONTH_NAMES.findIndex(
+      m => m.toLowerCase() === monthName.toLowerCase()
+    );
+
+    months.push({
+      label: `${monthName}-${String(year).slice(-2)}`,
+      year,
+      monthIndex,
+      colIndex: c
+    });
+  }
+
+  const map = {};
+
+  for (let i = hdrIdx + 2; i < rows.length; i++){
+    const r = rows[i];
+
+    if (!r[0] || !r[0].trim()) continue;
+
+    const tenantName = r[0].trim();
+
+    map[tenantName] = months.map(m => ({
+      tick: String(r[m.colIndex] || "").trim().toUpperCase() === "TRUE",
+      date: String(r[m.colIndex + 1] || "").trim()
+    }));
+  }
+
+  return { map, months };
+}
+  
+function shortDate(raw){
+  const d = parseDateFlexible(raw);
+  if (!d) return "";
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${dd} ${MONTH_NAMES[d.getMonth()]}`; // always 3-letter month, e.g. "09 Sep"
+}
+
+// Finds which column in `months` corresponds to the real current calendar month.
+function currentMonthIndex(months, today){
+  const targetMonth = today.getMonth();
+  const targetYear = today.getFullYear();
+
+  let bestIndex = -1;
+
+  for (let i = 0; i < months.length; i++){
+    const m = months[i];
+
+    // Prefer an exact year + month match.
+    if (
+      m.year === targetYear &&
+      m.monthIndex === targetMonth
+    ) {
+      return i;
+    }
+
+    // Keep the latest month that is not in the future.
+    if (
+      m.year < targetYear ||
+      (m.year === targetYear && m.monthIndex <= targetMonth)
+    ) {
+      bestIndex = i;
+    }
+  }
+
+  return bestIndex >= 0 ? bestIndex : 0;
+}
+
+function isSpecialSameMonthPaid(tenantName, today){
+  return SPECIAL_SAME_MONTH_PAID.tenants.includes(tenantName)
+    && today.getFullYear() === SPECIAL_SAME_MONTH_PAID.year
+    && today.getMonth() === SPECIAL_SAME_MONTH_PAID.monthIndex;
+}
+
+// Each Monthly Log column is one rent month. Its due date is the tenant's due day
+// in that same month ("Same Month") or in the following month ("Next Month").
+//   paid     — ticked in the Sheet
+//   unpaid   — not ticked and due date has passed  → genuinely overdue (red)
+//   pending  — not ticked, falls due this calendar month (amber)
+//   upcoming — not ticked, due in a later month (dashed)
+//   na       — before the agreement started
+function monthDueDate(m, dueDay, isArrears){
+  return new Date(m.year, m.monthIndex + (isArrears ? 1 : 0), dueDay);
+}
+function buildHistory(rawTicks, agrStartStr, tenantName, months, curIdx, today, opts){
+  const agrStart = parseDateFlexible(agrStartStr);
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const o = opts || {};
+  return months.map((m, idx) => {
+    const cell = rawTicks && rawTicks[idx];
+    const monthEnd = new Date(m.year, m.monthIndex + 1, 0);
+    if (!o.dueKnown){
+      // Rent cycle not filled in yet (e.g. a brand-new tenant): old simple view.
+      if (agrStart && agrStart > monthEnd) return { status: "na", date: "" };
+      if (cell && cell.tick) return { status: "paid", date: cell.date };
+      if (idx === curIdx){
+        if (isSpecialSameMonthPaid(tenantName, today)) return { status: "paid", date: "" };
+        return { status: "current", date: "" };
+      }
+      return { status: "unpaid", date: "" };
+    }
+    const due = monthDueDate(m, o.dueDay, o.isArrears);
+    if (agrStart && (agrStart > monthEnd || agrStart > due)) return { status: "na", date: "", due };
+    if (cell && cell.tick) return { status: "paid", date: cell.date, due };
+    if (t0 > due) return { status: "unpaid", date: "", due };
+    if (due.getFullYear() === t0.getFullYear() && due.getMonth() === t0.getMonth()) return { status: "pending", date: "", due };
+    return { status: "upcoming", date: "", due };
+  });
+}
+
+// Oldest overdue month first; otherwise the month falling due now. -1 if none.
+function targetIdx(t){
+  if (!t.history) return -1;
+  const u = t.history.findIndex(h => h.status === "unpaid");
+  if (u >= 0) return u;
+  return t.history.findIndex(h => h.status === "pending");
+}
+
+// Card stamp + outstanding, derived from the history boxes so they always agree.
+function refreshDerived(t){
+  if (!t.dueKnown || !t.history) return;
+  const unpaid = t.history.filter(h => h.status === "unpaid").length;
+  t.outstanding = unpaid * t.rent;
+  if (unpaid > 0) t.status = "overdue";
+  else if (t.sheetStatus === "paid") t.status = "paid";
+  else if (t.history.some(h => h.status === "pending")) t.status = "pending";
+  else t.status = t.overlay ? "paid" : (t.sheetStatus === "overdue" ? "pending" : t.sheetStatus);
+  // Sheet says nothing is due yet this cycle (e.g. period starts on the 10th) — don't show an amber box on a Paid card.
+  if (t.status === "paid") t.history.forEach(h => { if (h.status === "pending") h.status = "upcoming"; });
+}
+
+// The Monthly Log sheet is deliberately built to grow for years (Jan-26
+// through Dec-30), but a tenant card should only show a recent, relevant
+// slice — never future months that haven't happened yet. This trims both
+// the month labels and every tenant's history array down to the same
+// trailing window, always ending at the real current month.
+function windowMonths(months, curIdx){
+  return months.slice(0, curIdx + 1);
+}
+function windowTenants(tenants, curIdx){
+  return tenants.map(t => ({ ...t, history: t.history.slice(0, curIdx + 1) }));
+}
+
+// One POST to the Apps Script for both reads and writes. text/plain avoids a
+// CORS preflight, which Apps Script web apps can't answer.
+class PinError extends Error {}
+async function api(payload){
+  const pin = load(PIN_KEY);
+  if (!pin) throw new PinError("No PIN");
+  const res = await fetch(WRITE_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ ...payload, pin })
+  });
+  const result = await res.json();
+  if (!result.success && (result.code === "WRONG_PIN" || result.code === "LOCKED")) {
+    if (result.code === "WRONG_PIN") store(PIN_KEY, null);
+    throw new PinError(result.error || "Wrong PIN");
+  }
+  return result;
+}
+
+async function loadData(){
+  try {
+    const result = await api({ action: "getData" });
+    if (!result.success) throw new Error(result.error || "Load failed");
+    store(CACHE_KEY, JSON.stringify({ rows: result.data, savedAt: Date.now() }));
+    hidePinScreen();
+    renderFromRows(result.data, true, "");
+  } catch (err) {
+    if (err instanceof PinError) { showPinScreen(err.message === "No PIN" ? "" : err.message); return; }
+    console.error("Live load failed, using this phone's last copy:", err);
+    let cached = null;
+    try { cached = JSON.parse(load(CACHE_KEY) || "null"); } catch (e) {}
+    if (cached && cached.rows) {
+      const d = new Date(cached.savedAt);
+      renderFromRows(cached.rows, false, `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`);
+    } else {
+      document.getElementById('syncLine').textContent = "Offline · no saved copy yet";
+      document.getElementById('syncDot').className = "sync-dot cached";
+      document.getElementById('toCollectList').innerHTML = `<p class="empty-note">Couldn't reach the Sheet. Check the internet and tap Refresh.</p>`;
+    }
+  }
+}
+
+function renderFromRows(rows, live, cachedLabel){
+    const dash = parseDashboardCSV(rows.dashboard);
+    const tenantMeta = parseTenantsCSV(rows.tenants);
+    const { map: logMap, months } = parseMonthlyLogCSV(rows.monthlyLog);
+    const today = new Date();
+    const curIdx = currentMonthIndex(months, today);
+
+    const tenants = dash.tenants.map(t => {
+      const meta = tenantMeta[t.name] || { deposit: 0, agrStart: null, dueIn: "Same Month" };
+      return {
+        ...t,
+        deposit: meta.deposit,
+        shortName: meta.shortName || "",
+        phone: meta.phone || "",
+        dueIn: meta.dueIn || "Same Month",
+        sheetStatus: t.status,
+        expiryLabel: t.expiry || "—",
+        expiry: parseDateFlexible(t.expiry) ? isoDate(parseDateFlexible(t.expiry)) : null,
+        history: buildHistory(logMap[t.name], meta.agrStart, t.name, months, curIdx, today, {
+          dueDay: t.dueDay, dueKnown: t.dueKnown,
+          isArrears: (meta.dueIn || "").trim().toLowerCase() === "next month"
+        })
+      };
+    });
+
+    const wMonths = windowMonths(months, curIdx);
+    const wTenants = windowTenants(tenants, curIdx);
+    wTenants.forEach(t => { applyOverlay(t, wMonths); refreshDerived(t); });
+
+    render({ summary: dash.summary, tenants: wTenants, months: wMonths, curIdx, live, syncDate: live ? (dash.syncDate || "") : cachedLabel, today });
+}
+
+// ── PIN screen (asked once per phone; remembered on the phone) ──
+function showPinScreen(message){
+  let el = document.getElementById("pinScreen");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "pinScreen";
+    el.className = "pin-screen";
+    el.innerHTML = `<div class="pin-box">
+        <p class="eyebrow">Rental Property Ledger</p>
+        <p class="pin-title">Enter PIN</p>
+        <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+        <button id="pinBtn" class="undo-btn">Unlock</button>
+        <p id="pinMsg" class="pin-msg"></p>
+      </div>`;
+    document.body.appendChild(el);
+    const go = () => {
+      const v = (document.getElementById("pinInput").value || "").trim();
+      if (!v) return;
+      store(PIN_KEY, v);
+      document.getElementById("pinMsg").textContent = "Checking…";
+      loadData();
+    };
+    el.querySelector("#pinBtn").onclick = go;
+    el.querySelector("#pinInput").onkeydown = (e) => { if (e.key === "Enter") go(); };
+  }
+  document.getElementById("pinMsg").textContent = message || "";
+  document.getElementById("pinInput").value = "";
+}
+function hidePinScreen(){
+  const el = document.getElementById("pinScreen");
+  if (el) el.remove();
+}
+
+function isoDate(d){
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+// Re-applies a tick that is waiting in the undo window, being saved, or saved
+// recently but not yet visible in the data read back from the Sheet.
+function applyOverlay(t, months){
+  const now = Date.now();
+  const rw = recentWrites[t.name];
+  if (rw && now - rw.ts > RECENT_WRITE_TTL_MS) delete recentWrites[t.name];
+  const pw = pendingWrites[t.name];
+  const label = pw ? pw.monthLabel : (recentWrites[t.name] && recentWrites[t.name].monthLabel);
+  if (!label) return;
+  const idx = months.findIndex(m => m.label === label);
+  if (idx < 0 || !t.history[idx]) return;
+  if (t.history[idx].status === "paid" && !pw && !savingSet.has(t.name)) { delete recentWrites[t.name]; return; }
+  t.history[idx] = { ...t.history[idx], status: "paid", date: (recentWrites[t.name] && recentWrites[t.name].date) || "" };
+  t.overlay = true;
+}
+
+async function manualRefresh(){
+  const btn = document.getElementById('refreshBtn');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = "↻ Refreshing…";
+  try {
+    await loadData();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "↻ Refresh";
+  }
+}
+
+function expiryClass(days){
+  if (days <= 30) return "urgent";
+  if (days <= 60) return "warn";
+  return "";
+}
+function expiryText(days){
+  if (days <= 0) return "EXPIRED";
+  if (days <= 30) return `Expires in ${days}d — renew now`;
+  if (days <= 60) return `Expires in ${days}d — renew soon`;
+  return "OK";
+}
+
+function esc(v){ return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+function dayOnly(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function dayDiff(a, b){ return Math.round((dayOnly(a) - dayOnly(b)) / 86400000); }
+function fmtDay(d){ return d ? `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}` : ""; }
+function fmtFull(d){ return d ? `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}` : ""; }
+function monShort(m){ return m.label.split("-")[0]; }
+function monLong(m){ return `${monShort(m)} ${m.year}`; }
+function clockTime(d){ let h = d.getHours(), mi = String(d.getMinutes()).padStart(2, "0"); const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return `${h}:${mi} ${ap}`; }
+const TICK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M5 12l5 5L20 7"></path></svg>`;
+function plural(n, w){ return `${n} ${w}${n === 1 ? "" : "s"}`; }
+
+// One plain sentence per card saying where this tenant stands right now.
+function whenInfo(t, months, today){
+  if (t.dueKnown === false) return { text: "Rent cycle not set yet · add the due day in the Sheet", cls: "muted" };
+  if (!t.history) return { text: STATUS_LABEL[t.status] || "", cls: "muted" };
+  const h = t.history;
+  const unpaid = []; h.forEach((c, i) => { if (c.status === "unpaid") unpaid.push(i); });
+  if (unpaid.length === 1) {
+    const c = h[unpaid[0]], late = dayDiff(today, c.due);
+    return { text: `${monShort(months[unpaid[0]])} rent · ${plural(late, "day")} late (due ${fmtDay(c.due)})`, cls: "overdue" };
+  }
+  if (unpaid.length > 1) {
+    const names = unpaid.map(i => monShort(months[i]));
+    const list = names.slice(0, -1).join(", ") + " & " + names[names.length - 1];
+    return { text: `${list} rent · ${unpaid.length} months overdue`, cls: "overdue" };
+  }
+  const p = h.findIndex(c => c.status === "pending");
+  if (p >= 0) {
+    const d = dayDiff(h[p].due, today);
+    const when = d <= 0 ? "due today" : d === 1 ? "due tomorrow" : `due in ${d} days`;
+    return { text: `${monShort(months[p])} rent · ${when} (${fmtDay(h[p].due)})`, cls: "pending" };
+  }
+  let lastPaid = -1; h.forEach((c, i) => { if (c.status === "paid") lastPaid = i; });
+  if (lastPaid >= 0) {
+    const pd = parseDateFlexible(h[lastPaid].date);
+    const nx = h.findIndex((c, i) => i > lastPaid && (c.status === "upcoming") && c.due);
+    return {
+      text: `${monShort(months[lastPaid])} rent · paid${pd ? " " + fmtDay(pd) : ""}`, cls: "paid",
+      next: nx >= 0 ? `Next: ${monShort(months[nx])} rent due ${fmtDay(h[nx].due)}` : ""
+    };
+  }
+  const up = h.findIndex(c => c.status === "upcoming" && c.due);
+  if (up >= 0) return { text: `First rent (${monShort(months[up])}) due ${fmtDay(h[up].due)}`, cls: "muted" };
+  return { text: "", cls: "muted" };
+}
+
+function renderSummary(){
+  const ts = lastSorted, data = lastRenderData;
+  const overdue = ts.filter(t => t.status === "overdue");
+  const overdueAmt = overdue.reduce((s, t) => s + (t.outstanding || t.rent), 0);
+  let alertHtml;
+  if (overdue.length) {
+    let sub;
+    if (overdue.length === 1) {
+      const t = overdue[0], i = targetIdx(t), c = i >= 0 ? t.history[i] : null;
+      sub = `${esc(t.name)}` + (c && c.due ? `, ${plural(dayDiff(data.today, c.due), "day")} late` : "");
+    } else {
+      sub = `${overdue.length} tenants · ${overdue.map(t => esc(t.shortName || t.name)).join(", ")}`;
+    }
+    alertHtml = `<div class="alert bad" role="status">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB4A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path></svg>
+      <div><p class="alert-title">${inr(overdueAmt)} overdue</p><p class="alert-sub">${overdue.length === 1 ? "1 tenant · " : ""}${sub}</p></div></div>`;
+  } else {
+    alertHtml = `<div class="alert ok" role="status">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#CFE8D6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>
+      <div><p class="alert-title">Nothing overdue</p><p class="alert-sub">Every tenant is up to date</p></div></div>`;
+  }
+  const expected = ts.reduce((s, t) => s + t.rent, 0);
+  const paid = ts.filter(t => t.status === "paid");
+  const collected = paid.reduce((s, t) => s + t.rent, 0);
+  const pct = expected ? Math.min(100, Math.round(collected / expected * 100)) : 0;
+  document.getElementById("summary").innerHTML = `${alertHtml}
+    <div class="progress-card">
+      <div class="progress-top"><p>Collected this cycle</p><p>${paid.length} of ${ts.length} tenants</p></div>
+      <p class="progress-amount">${inr(collected)} <span>of ${inr(expected)}</span></p>
+      <div class="bar" role="img" aria-label="${pct}% collected"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="progress-foot"><p>Still to collect <b>${inr(expected - collected)}</b></p><p>Deposits <b>${inr(data.summary.depositsHeld)}</b></p></div>
+    </div>`;
+}
+
+let collectedOpen = false;
+function toggleCollected(){
+  collectedOpen = !collectedOpen;
+  document.getElementById("collectedBtn").classList.toggle("open", collectedOpen);
+  document.getElementById("collectedBtn").setAttribute("aria-expanded", collectedOpen);
+  document.getElementById("collectedBody").classList.toggle("open", collectedOpen);
+  document.getElementById("collectedArrow").textContent = collectedOpen ? "▾" : "▸";
+}
+
+function render(data){
+  document.getElementById('todayLine').textContent = data.today.toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  document.getElementById('syncLine').textContent = data.live ? `Live · updated ${clockTime(new Date())}` : `Saved copy · ${data.syncDate} (offline)`;
+  document.getElementById('syncDot').className = "sync-dot " + (data.live ? "live" : "cached");
+  document.getElementById('sheetLink').href = SHEET_URL;
+
+  const dueOf = t => { const i = targetIdx(t); return i >= 0 && t.history[i].due ? t.history[i].due.getTime() : Infinity; };
+  const toCollect = data.tenants.filter(t => t.status !== "paid").sort((a, b) => {
+    const so = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+    if (so !== 0) return so;
+    const d = dueOf(a) - dueOf(b);
+    if (d !== 0 && !isNaN(d)) return d;
+    return a.name.localeCompare(b.name);
+  });
+  const collected = data.tenants.filter(t => t.status === "paid").sort((a, b) => a.name.localeCompare(b.name));
+
+  lastRenderData = data;
+  lastSorted = toCollect.concat(collected);
+
+  renderSummary();
+  document.getElementById("toCollectTitle").textContent = `To collect · ${toCollect.length}`;
+  document.getElementById("toCollectList").innerHTML = toCollect.length
+    ? toCollect.map((t, i) => renderTenantCard(t, i, data.months, data.curIdx, data.today)).join("")
+    : `<p class="empty-note">Everyone has paid for this cycle.</p>`;
+  const sum = collected.reduce((s, t) => s + t.rent, 0);
+  document.getElementById("collectedWrap").innerHTML = collected.length ? `
+    <button class="collected-toggle${collectedOpen ? " open" : ""}" id="collectedBtn" aria-expanded="${collectedOpen}" onclick="toggleCollected()">
+      <span>${TICK} Collected · ${plural(collected.length, "tenant")} · ${inr(sum)}</span><span id="collectedArrow" aria-hidden="true">${collectedOpen ? "▾" : "▸"}</span>
+    </button>
+    <div class="collected-body${collectedOpen ? " open" : ""}" id="collectedBody">
+      ${collected.map((t, j) => renderTenantCard(t, toCollect.length + j, data.months, data.curIdx, data.today)).join("")}
+    </div>` : "";
+}
+
+// One tenant card. Kept separate so a tap can refresh just this card.
+function renderTenantCard(t, i, months, curIdx, today){
+  const days = t.expiry ? daysUntil(t.expiry, today) : Infinity;
+  const eClass = t.expiry ? expiryClass(days) : "";
+  const wrapClasses = ["tenant-wrap", "status-" + t.status];
+  if (eClass === "warn") wrapClasses.push("expiry-warn");
+  if (eClass === "urgent") wrapClasses.push("expiry-urgent");
+  const flagHtml = eClass ? `<p class="expiry-flag ${eClass}">${eClass === "urgent" ? "⚠" : "◷"} Agreement: ${expiryText(days)}</p>` : "";
+
+  const w = whenInfo(t, months, today);
+  const tIdx = targetIdx(t);
+  const isSaving = savingSet.has(t.name);
+  const inUndo = !!pendingWrites[t.name];
+  const canPay = t.status !== "paid" && t.dueKnown !== false && !inUndo;
+  const payLabel = isSaving ? "Saving…" : `${TICK} Mark ${tIdx >= 0 ? monShort(months[tIdx]) + " " : ""}paid`;
+  const remindBtn = t.status === "overdue" && !isSaving
+    ? `<button class="remind-btn" onclick="sendReminder(event, ${i})"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6A8 8 0 1 1 21 12z"></path></svg>Remind</button>`
+    : "";
+  const actions = (canPay || isSaving)
+    ? `<div class="actions"><button class="pay-btn" ${isSaving ? "disabled" : `onclick="onStampTap(event, ${i})"`}>${payLabel}</button>${remindBtn}</div>`
+    : "";
+  const stamp = t.status === "upcoming" ? "" : `<span class="stamp stamp-${t.status}">${STATUS_LABEL[t.status]}</span>`;
+
+  // Payment history: every month since the agreement started, scrolled to the latest.
+  let first = t.history ? t.history.findIndex(c => c.status !== "na") : -1;
+  if (first < 0) first = Math.max(0, months.length - 1);
+  let histHtml = "";
+  for (let mi = first; mi < months.length; mi++) {
+    const m = months[mi], h = (t.history && t.history[mi]) || { status: "na", date: "" };
+    let cls = h.status, below = "", belowCls = "";
+    if (cls === "na") cls = "upcoming";
+    if (h.status === "paid") { const pd = parseDateFlexible(h.date); below = pd ? fmtDay(pd) : "✓"; }
+    else if (h.status === "unpaid") { below = "due"; belowCls = " due-red"; }
+    else if (h.status === "pending") { below = "due"; belowCls = " due-amber"; }
+    const year = (mi === first || m.monthIndex === 0) ? m.year : "";
+    histHtml += `<div class="hcol"><p class="hyear">${year}</p><div class="hcell ${cls}${mi === tIdx ? " target" : ""}" title="${esc(m.label)}">${monShort(m)}</div><p class="hlabel${belowCls}">${below || "&nbsp;"}</p></div>`;
+  }
+  const longStrip = months.length - first > 7;
+
+  return `
+  <div class="${wrapClasses.join(' ')}" id="tw-${i}">
+    <div class="tenant-card" onclick="toggleTenant(${i})">
+      <div class="card-top">
+        <div>
+          <h3 class="tenant-name">${esc(t.name)} <span class="chev" aria-hidden="true">▸</span></h3>
+          <p class="tenant-meta">${esc(t.location)}</p>
+        </div>
+        <div class="card-right">
+          <p class="tenant-rent">${inr(t.rent)}</p>
+          ${stamp}
+        </div>
+      </div>
+      ${w.text ? `<p class="when ${w.cls}">${esc(w.text)}</p>` : ""}
+      ${w.next ? `<p class="next-line">${esc(w.next)}</p>` : ""}
+      ${flagHtml}
+      ${actions}
+    </div>
+    <div class="tenant-detail">
+      <div class="detail-grid">
+        <div><p class="dlabel">Deposit held</p><p class="dvalue">${inr(t.deposit)}</p></div>
+        <div><p class="dlabel">Agreement till</p><p class="dvalue">${t.expiry ? fmtFull(parseDateFlexible(t.expiryLabel)) || esc(t.expiryLabel) : "Not set"}</p></div>
+      </div>
+      <p class="history-label">Payment history · since ${monLong(months[first])}</p>
+      <div class="hist"><div class="track">${histHtml}</div></div>
+      <div class="legend">
+        <span><i class="sw" style="background:#2F6E44"></i>Paid (date)</span>
+        <span><i class="sw" style="background:#A5322A"></i>Overdue</span>
+        <span><i class="sw" style="background:#B4791F"></i>Due now</span>
+        <span><i class="sw" style="border:1.5px dashed #8A7E6D;width:9px;height:9px"></i>Not due yet</span>
+      </div>
+      ${longStrip ? `<p class="swipe-hint">Swipe the months left or right to see earlier payments</p>` : ""}
+    </div>
+  </div>`;
+}
+
+function toggleTenant(i){
+  const el = document.getElementById('tw-' + i);
+  if (!el) return;
+  el.classList.toggle('open');
+  if (el.classList.contains('open')) {
+    const strip = el.querySelector('.hist');
+    if (strip) strip.scrollLeft = strip.scrollWidth; // open on the latest months
+  }
+}
+
+// Re-renders a single tenant card in place (after a tap, undo or failed save),
+// keeping it open if it was open, and refreshes the summary at the top.
+function updateTenantCard(i){
+  const el = document.getElementById('tw-' + i);
+  const t = lastSorted[i];
+  if (!el || !t || !lastRenderData) return;
+  const wasOpen = el.classList.contains('open');
+  const html = renderTenantCard(t, i, lastRenderData.months, lastRenderData.curIdx, lastRenderData.today);
+  const temp = document.createElement('div');
+  temp.innerHTML = html.trim();
+  const newEl = temp.firstElementChild;
+  el.replaceWith(newEl);
+  if (wasOpen) { newEl.classList.add('open'); const s = newEl.querySelector('.hist'); if (s) s.scrollLeft = s.scrollWidth; }
+  renderSummary();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// MARK PAID — tick flow
+//   Tap stamp → optimistic flip, no write yet
+//   5s undo toast → tap Undo cancels, nothing is ever sent to the Sheet
+//   Timer elapses → background write fires (continues even if app is closed
+//     or backgrounded, since it's a plain setTimeout independent of the UI)
+//   Success → card stays Paid, confirmed from the write response
+//   Failure → card reverts, visible error banner stays until dismissed
+// ═══════════════════════════════════════════════════════════════════════
+
+// Type A (arrears / "Next Month"): tenant's payment window this month is
+// actually settling LAST month's rent (e.g. a tenant's Aug rent is paid in the
+// Sep 1-5 window) — so tapping Paid must tick the PREVIOUS month's cell.
+// Type B (advance / "Same Month"): tapping Paid ticks the CURRENT month, as before.
+function monthLabelForWrite(t, today){
+  const isArrears = (t.dueIn || "").trim().toLowerCase() === "next month";
+  const base = isArrears
+    ? new Date(today.getFullYear(), today.getMonth() - 1, 1)
+    : today;
+  return `${MONTH_NAMES[base.getMonth()]}-${String(base.getFullYear()).slice(-2)}`;
+}
+
+function cardIndexByName(name){ return lastSorted.findIndex(x => x.name === name); }
+function updateCardByName(name){ const i = cardIndexByName(name); if (i >= 0) updateTenantCard(i); }
+
+function onStampTap(event, i){
+  event.stopPropagation(); // never let this bubble up into toggleTenant()
+  const t = lastSorted[i];
+  if (!t || t.status === "paid") return;
+  if (pendingWrites[t.name] || savingSet.has(t.name)) return; // already mid-tick, ignore repeat taps
+  markPaidFlow(t.name);
+}
+
+function markPaidFlow(name){
+  const t = lastSorted[cardIndexByName(name)];
+  if (!t || !lastRenderData) return;
+
+  // Mark the oldest unpaid month (or the one falling due now), not blindly "last month".
+  const idx = targetIdx(t);
+  const monthLabel = idx >= 0 ? lastRenderData.months[idx].label : monthLabelForWrite(t, lastRenderData.today);
+
+  // Optimistic update — flips immediately, no network call yet
+  setTick(t, monthLabel, "");
+  updateCardByName(name);
+
+  let secondsLeft = UNDO_WINDOW_MS / 1000;
+  const toastEl = showUndoToast(secondsLeft, () => undoMarkPaid(name), monthLabel);
+
+  const intervalId = setInterval(() => {
+    secondsLeft -= 1;
+    updateUndoToastCountdown(toastEl, secondsLeft, monthLabel);
+  }, 1000);
+
+  const timerId = setTimeout(() => {
+    clearInterval(intervalId);
+    doWrite(name, monthLabel);
+  }, UNDO_WINDOW_MS);
+
+  pendingWrites[name] = { timerId, intervalId, monthLabel, prevStatus: t.status };
+}
+
+// Ticks / un-ticks one month box on the card currently on screen for this tenant.
+function setTick(t, monthLabel, date){
+  const idx = lastRenderData.months.findIndex(m => m.label === monthLabel);
+  t.prevCells = t.prevCells || {};
+  if (idx >= 0 && t.history[idx]){
+    t.prevCells[monthLabel] = t.history[idx];
+    t.history[idx] = { ...t.history[idx], status: "paid", date };
+  }
+  t.overlay = true;
+  if (t.dueKnown) refreshDerived(t); else t.status = "paid";
+}
+function clearTick(t, monthLabel, prevStatus){
+  const idx = lastRenderData.months.findIndex(m => m.label === monthLabel);
+  if (idx >= 0 && t.prevCells && t.prevCells[monthLabel]) t.history[idx] = t.prevCells[monthLabel];
+  t.overlay = false;
+  if (t.dueKnown) refreshDerived(t); else if (prevStatus) t.status = prevStatus;
+}
+
+function undoMarkPaid(name){
+  const pending = pendingWrites[name];
+  if (!pending) return;
+  clearTimeout(pending.timerId);
+  clearInterval(pending.intervalId);
+  delete pendingWrites[name];
+
+  const t = lastSorted[cardIndexByName(name)];
+  if (t) { clearTick(t, pending.monthLabel, pending.prevStatus); updateCardByName(name); }
+  hideUndoToast();
+}
+
+async function doWrite(name, monthLabel){
+  hideUndoToast(); // undo window is over; write is now in flight in the background
+  const prevStatus = pendingWrites[name] && pendingWrites[name].prevStatus;
+  savingSet.add(name);
+  updateCardByName(name);
+  try {
+    const result = await api({ action: "markPaid", tenant: name, monthLabel });
+    delete pendingWrites[name];
+    savingSet.delete(name);
+    if (!result.success) throw new Error(result.error || "Write failed");
+    const d = new Date();
+    recentWrites[name] = { monthLabel, date: `${String(d.getDate()).padStart(2,"0")}-${MONTH_NAMES[d.getMonth()]}-${d.getFullYear()}`, ts: Date.now() };
+    const t = lastSorted[cardIndexByName(name)];
+    if (t) setTick(t, monthLabel, recentWrites[name].date);
+    if (lastRenderData) render(lastRenderData); else updateCardByName(name); // re-sorts: a fully paid tenant moves to Collected
+    // recentWrites keeps this tick on screen across refreshes until the Sheet shows it.
+  } catch (err) {
+    delete pendingWrites[name];
+    savingSet.delete(name);
+    const t = lastSorted[cardIndexByName(name)];
+    if (t) { clearTick(t, monthLabel, prevStatus); updateCardByName(name); }
+    showErrorBanner(err instanceof PinError
+      ? `Couldn't save ${name}'s payment — ${err.message}. Enter the PIN again and retry.`
+      : `Couldn't save ${name}'s payment — check your connection and try again.`);
+    if (err instanceof PinError) showPinScreen(err.message);
+  }
+}
+
+// ── Undo toast UI ──
+function showUndoToast(secondsLeft, onUndo, monthLabel){
+  hideUndoToast();
+  const el = document.createElement("div");
+  el.className = "undo-toast";
+  el.id = "undoToast";
+  el.innerHTML = `<span id="undoToastText">Marked ${monthLabel || ""} Paid · undo (${secondsLeft}s)</span><button class="undo-btn">Undo</button>`;
+  el.querySelector(".undo-btn").onclick = (e) => { e.stopPropagation(); onUndo(); };
+  document.body.appendChild(el);
+  (window.requestAnimationFrame || function(cb){ setTimeout(cb, 0); })(() => el.classList.add("show"));
+  return el;
+}
+function updateUndoToastCountdown(el, secondsLeft, monthLabel){
+  const textEl = el && document.getElementById("undoToastText");
+  if (textEl) textEl.textContent = `Marked ${monthLabel || ""} Paid · undo (${Math.max(secondsLeft, 0)}s)`;
+}
+function hideUndoToast(){
+  const el = document.getElementById("undoToast");
+  if (el) el.remove();
+}
+
+// ── Error banner UI ──
+function showErrorBanner(message){
+  let el = document.getElementById("errorBanner");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "errorBanner";
+    el.className = "error-banner";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<span>${message}</span><button class="dismiss-btn" aria-label="Dismiss">✕</button>`;
+  el.querySelector(".dismiss-btn").onclick = () => el.remove();
+}
+
+// ── Remind: opens WhatsApp with the reminder already typed ──
+// Uses the tenant's number from the Tenants sheet (column L). With no usable
+// number, WhatsApp opens and asks which chat to send it to.
+function whatsappNumber(raw){
+  const d = String(raw || "").replace(/\D/g, "");
+  if (/^9800000\d{3}$/.test(d)) return "";      // sample placeholder numbers from the template, never real
+  if (d.length === 10) return "91" + d;
+  if (d.length === 12 && d.startsWith("91")) return d;
+  return "";
+}
+function sendReminder(event, i){
+  event.stopPropagation();
+  const t = lastSorted[i];
+  if (!t || !lastRenderData) return;
+  const months = lastRenderData.months;
+  const owed = t.history ? months.filter((m, mi) => t.history[mi] && t.history[mi].status === "unpaid").map(monLong) : [];
+  const forMonths = owed.length ? ` (${owed.join(", ")})` : "";
+  const message = `Hi ${t.shortName || t.name}, this is a gentle reminder that your rent of ${inr(t.outstanding || t.rent)}${forMonths} for ${t.location} is overdue. Kindly arrange the payment at your earliest convenience. Thank you!`;
+  const num = whatsappNumber(t.phone);
+  const url = `https://wa.me/${num}?text=${encodeURIComponent(message)}`;
+  const win = window.open(url, "_blank");
+  if (!win) window.location.href = url;
+}
+
+loadData();
+// Auto-refresh live data every 5 minutes — skipped while a tick is in its undo window or saving.
+setInterval(() => { if (!Object.keys(pendingWrites).length && !savingSet.size) loadData(); }, 5 * 60 * 1000);
+</script>
+</body>
+</html>
